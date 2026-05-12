@@ -117,10 +117,14 @@ export default function App() {
     [renderPredictions],
   );
 
+  const onAddrChange = useCallback((e) => {
+    setAddrInput(e.target.value);
+  }, []);
+
   const onAddrInput = useCallback(
     (e) => {
-      const v = e.target.value;
-      setAddrInput(v);
+      e.preventDefault();
+      const v = addrInputRef.current?.value ?? "";
       fetchPredictions(v);
     },
     [fetchPredictions],
@@ -144,6 +148,7 @@ export default function App() {
           mapsReady={mapsReady}
           addrInputRef={addrInputRef}
           addrInput={addrInput}
+          onAddrChange={onAddrChange}
           onAddrInput={onAddrInput}
           onBack={onSearchBack}
           predictions={predictions}

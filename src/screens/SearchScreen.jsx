@@ -2,6 +2,7 @@ export default function SearchScreen({
   mapsReady,
   addrInputRef,
   addrInput,
+  onAddrChange,
   onAddrInput,
   onAddrFocus,
   onBack,
@@ -20,7 +21,7 @@ export default function SearchScreen({
         배송지 설정
       </div>
       <div className="page-pad" style={{ paddingTop: 4 }}>
-        <div className="search-wrap">
+        <form className="search-wrap" onSubmit={onAddrInput}>
           <span className="icon" />
           <input
             ref={addrInputRef}
@@ -30,11 +31,11 @@ export default function SearchScreen({
             autoComplete="off"
             spellCheck={false}
             value={addrInput}
-            onChange={onAddrInput}
+            onChange={onAddrChange}
             onFocus={onAddrFocus}
             disabled={!mapsReady}
           />
-        </div>
+        </form>
         <div className="pred-scroll">
           {predictions.length > 0 ? (
             <ul className="pred-list">
