@@ -12,27 +12,21 @@ function debounce(fn, ms) {
   };
 }
 
-/** Classic Text Search JSON via Vercel `/api/get-places` (or Vite dev middleware). */
+import { mapV1PlaceToPrediction } from "../lib/googlePlacesTextSearch.js";
+
+/** Places API (New) v1 Text Search via `/api/get-places` (Vercel or Vite dev middleware). */
 async function placesTextSearchProxy(textQuery) {
-  const params = new URLSearchParams({ query: textQuery });
-  const res = await fetch(`/api/get-places?${params}`);
+  const res = await fetch("/api/get-places", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ textQuery }),
+  });
   const data = await res.json();
   if (!res.ok) {
     const msg = typeof data.error === "string" ? data.error : res.statusText;
     throw new Error(msg);
   }
-  if (data.status && data.status !== "OK" && data.status !== "ZERO_RESULTS") {
-    throw new Error(data.error_message || data.status);
-  }
-  return data.results ?? [];
-}
-
-function mapClassicPlaceToPrediction(r) {
-  return {
-    id: r.place_id,
-    displayName: r.name ?? "",
-    formattedAddress: r.formatted_address ?? "",
-  };
+  return (data.places ?? []).map(mapV1PlaceToPrediction);
 }
 
 export default function App() {
@@ -87,7 +81,6 @@ export default function App() {
   const onPickPrediction = useCallback(
     (pr) => {
       const text = pr.formattedAddress || pr.displayName || "";
-      // clearPredictions();
       goDetail(text);
     },
     [goDetail],
@@ -114,8 +107,7 @@ export default function App() {
               return;
             }
 
-            const list = results.map(mapClassicPlaceToPrediction);
-            renderPredictions(list, rawInput);
+            renderPredictions(results, rawInput);
           } catch {
             if (seq !== searchSeqRef.current) return;
             renderPredictions([], rawInput);
