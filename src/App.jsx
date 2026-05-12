@@ -1,22 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import "./App.css";
 import DetailScreen from "./screens/DetailScreen";
 import MainScreen from "./screens/MainScreen";
 import SearchScreen from "./screens/SearchScreen";
-
-const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "";
-const VIETNAM_BOUNDS = {
-  rectangle: {
-    low: {
-      latitude: 8.18,
-      longitude: 102.14,
-    },
-    high: {
-      latitude: 23.39,
-      longitude: 109.46,
-    },
-  },
-};
 
 function debounce(fn, ms) {
   let t;
@@ -26,23 +12,27 @@ function debounce(fn, ms) {
   };
 }
 
-async function placesSearchText(textQuery, fieldMask) {
-  const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": API_KEY,
-      "X-Goog-FieldMask": fieldMask,
-    },
-    body: JSON.stringify({
-      textQuery,
-      pageSize: 20,
-      locationRestriction: VIETNAM_BOUNDS,
-    }),
-  });
+/** Classic Text Search JSON via Vercel `/api/get-places` (or Vite dev middleware). */
+async function placesTextSearchProxy(textQuery) {
+  const params = new URLSearchParams({ query: textQuery });
+  const res = await fetch(`/api/get-places?${params}`);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error?.message || res.statusText);
-  return data.places ?? [];
+  if (!res.ok) {
+    const msg = typeof data.error === "string" ? data.error : res.statusText;
+    throw new Error(msg);
+  }
+  if (data.status && data.status !== "OK" && data.status !== "ZERO_RESULTS") {
+    throw new Error(data.error_message || data.status);
+  }
+  return data.results ?? [];
+}
+
+function mapClassicPlaceToPrediction(r) {
+  return {
+    id: r.place_id,
+    displayName: r.name ?? "",
+    formattedAddress: r.formatted_address ?? "",
+  };
 }
 
 export default function App() {
@@ -52,8 +42,8 @@ export default function App() {
   const [predEmptyVisible, setPredEmptyVisible] = useState(false);
   const [pickedAddr, setPickedAddr] = useState("—");
   const [nick, setNick] = useState("home");
-  const [mapsReady, setMapsReady] = useState(false);
-  const [mapsError, setMapsError] = useState("");
+  const mapsReady = true;
+  const mapsError = "";
 
   const addrInputRef = useRef(null);
   const searchSeqRef = useRef(0);
@@ -88,7 +78,7 @@ export default function App() {
     setScreen("detail");
     setPickedAddr(textQuery);
     try {
-      await placesSearchText(textQuery, "places.displayName,places.formattedAddress,places.location");
+      await placesTextSearchProxy(textQuery);
     } catch (e) {
       console.warn(e);
     }
@@ -116,19 +106,15 @@ export default function App() {
         const seq = ++searchSeqRef.current;
         void (async () => {
           try {
-            const places = await placesSearchText(q, "places.displayName,places.formattedAddress,places.id");
+            const results = await placesTextSearchProxy(q);
             if (seq !== searchSeqRef.current) return;
 
-            if (!places.length) {
+            if (!results.length) {
               renderPredictions([], rawInput);
               return;
             }
 
-            const list = places.map((p) => ({
-              id: p.id ?? p.name,
-              displayName: p.displayName?.text ?? "",
-              formattedAddress: p.formattedAddress ?? "",
-            }));
+            const list = results.map(mapClassicPlaceToPrediction);
             renderPredictions(list, rawInput);
           } catch {
             if (seq !== searchSeqRef.current) return;
@@ -138,16 +124,6 @@ export default function App() {
       }, 250),
     [renderPredictions],
   );
-
-  useEffect(() => {
-    if (!API_KEY) {
-      setMapsError("VITE_GOOGLE_MAPS_API_KEY가 설정되어 있지 않습니다. .env 파일을 확인하세요.");
-      setMapsReady(false);
-      return;
-    }
-    setMapsReady(true);
-    setMapsError("");
-  }, []);
 
   const onAddrInput = useCallback(
     (e) => {
