@@ -125,6 +125,8 @@ export default function App() {
     (e) => {
       e.preventDefault();
       const v = addrInputRef.current?.value ?? "";
+      if (/Mobi|Android|iPhone/i.test(navigator.userAgent))
+        addrInputRef.current?.blur();
       fetchPredictions(v);
     },
     [fetchPredictions],
